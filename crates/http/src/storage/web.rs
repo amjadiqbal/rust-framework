@@ -29,6 +29,18 @@ pub struct SignedRequest {
     pub headers: HeaderMap,
 }
 
+impl SignedRequest {
+    /// A signed request for a [`DiskDriver`](super::DiskDriver) to return.
+    #[must_use]
+    pub fn new(url: impl Into<String>, method: Method, headers: HeaderMap) -> Self {
+        Self {
+            url: url.into(),
+            method,
+            headers,
+        }
+    }
+}
+
 /// A response that sends a file from a disk, which [`Disk::download`] and [`Disk::response`] return.
 ///
 /// Return it from a handler. The response reads the file after the handler returns, and a missing
@@ -424,6 +436,23 @@ async fn signed_request(
         #[cfg(feature = "s3")]
         Store::S3(s3) => return s3.presign(path, expires, operation).await,
         Store::LaravelCloud(cloud) => return cloud.presign(path, expires, operation),
+        Store::Custom(custom) => {
+            let signing = match operation {
+                Operation::Download {
+                    disposition,
+                    content_type,
+                } => super::Signing::Download {
+                    disposition,
+                    content_type,
+                },
+                Operation::Upload(content_type) => super::Signing::Upload(content_type),
+            };
+            return custom
+                .0
+                .sign(path, expires, signing)
+                .await?
+                .ok_or_else(|| error::unsupported("this custom disk's driver can't sign URLs"));
+        }
         Store::Local(_) => {}
     }
     let expires = expires.duration_since(UNIX_EPOCH)?.as_secs().to_string();

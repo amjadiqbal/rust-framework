@@ -20,7 +20,7 @@ use crate::Error;
 /// ```
 #[derive(Debug)]
 pub struct NotFound {
-    path: String,
+    pub(super) path: String,
 }
 
 impl NotFound {

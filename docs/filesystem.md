@@ -6,6 +6,7 @@
     - [Laravel Cloud Object Storage](#laravel-cloud-object-storage)
     - [S3-compatible disks](#s3-compatible-disks)
     - [Read-through disks](#read-through-disks)
+    - [Custom disks](#custom-disks)
 - [Obtaining disk instances](#obtaining-disk-instances)
     - [On-demand disks](#on-demand-disks)
 - [Retrieving files](#retrieving-files)
@@ -253,6 +254,20 @@ filesystems.add_disk("uploads", ReadThroughDisk::new("s3", "local"));
 By default, when a read hits the fallback disk, Laravel copies the file to the primary disk so future reads are served from there. If that promotion copy fails, the read still succeeds unless you chain `.throw_on_promotion_failure()`. To disable automatic promotion altogether, chain `.without_promotion()`.
 
 Deleting a file removes it from both disks so stale copies cannot resurface from the fallback.
+
+<a name="custom-disks"></a>
+### Custom disks
+
+A package can add a storage service that Laravel doesn't ship, such as Google Cloud Storage, Azure Blob Storage or SFTP, by implementing `laravel::storage::DiskDriver`. Register the driver as a disk with `storage::custom`, and the disk works with every `laravel::storage` function, file uploads, read-through disks and copies between disks:
+
+```rust
+// src/config/filesystems.rs
+use laravel::storage;
+
+filesystems.add_disk("gcs", storage::custom(GcsDriver::new("acme-media")));
+```
+
+A driver implements six methods: `read` (with an optional byte range), `write` (from a stream), `metadata`, `delete`, `list` and `delete_directory`. The disk validates and normalizes paths before calling the driver. The other methods have defaults that a driver overrides when its service can do better: `copy` for a copy on the service's side, `delete_many` for a batch delete, `make_directory` and `directory_exists`, `public_url` for [file URLs](#file-urls), and `sign` for [temporary URLs](#temporary-urls). A driver returns `NotFound::new(path)` for a missing file, and builds its results with `Metadata::new`, `ReadFile::new` and `SignedRequest::new`.
 
 <a name="obtaining-disk-instances"></a>
 ## Obtaining disk instances

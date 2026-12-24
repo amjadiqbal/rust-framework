@@ -35,6 +35,7 @@ mod signed;
 mod social;
 mod sse;
 mod storage;
+mod storage_custom;
 mod storage_http;
 mod storage_laravel_cloud;
 #[cfg(feature = "s3")]

@@ -2,6 +2,7 @@
 
 mod bucket;
 mod disk;
+mod driver;
 mod error;
 mod laravel_cloud;
 mod local;
@@ -14,6 +15,7 @@ pub mod web;
 
 use self::disk::{Backend, Store};
 pub use self::disk::{ByteStream, Contents, Disk, EntryStream, Metadata, ReadFile};
+pub use self::driver::{ByteRange, DiskDriver, Signing, custom};
 pub use self::error::{DeleteFailed, InvalidPath, NotFound, TooLarge};
 use self::local::{Fake, Local};
 #[cfg(feature = "s3")]
@@ -177,6 +179,7 @@ impl StorageManager {
                 )?;
                 Backend::Store(Store::LaravelCloud(laravel_cloud::LaravelCloud::new(config.clone())))
             }
+            DiskConfig::Custom(config) => Backend::Store(Store::Custom(driver::open(config)?)),
             DiskConfig::ReadThrough(config) => Backend::ReadThrough {
                 primary: named(&config.primary)?,
                 fallback: named(&config.fallback)?,

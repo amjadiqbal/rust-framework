@@ -38,6 +38,26 @@ pub struct ReadFile {
     pub stream: ByteStream,
 }
 
+impl Metadata {
+    /// Metadata for a [`DiskDriver`](super::DiskDriver) to return.
+    #[must_use]
+    pub fn new(size: u64, content_type: Option<String>, last_modified: Option<SystemTime>) -> Self {
+        Self {
+            size,
+            content_type,
+            last_modified,
+        }
+    }
+}
+
+impl ReadFile {
+    /// An open file for a [`DiskDriver`](super::DiskDriver) to return.
+    #[must_use]
+    pub fn new(metadata: Metadata, stream: ByteStream) -> Self {
+        Self { metadata, stream }
+    }
+}
+
 impl fmt::Debug for ReadFile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ReadFile")
@@ -84,6 +104,7 @@ pub(crate) enum Store {
     #[cfg(feature = "s3")]
     S3(super::s3::S3),
     LaravelCloud(super::laravel_cloud::LaravelCloud),
+    Custom(super::driver::Custom),
 }
 
 impl fmt::Debug for Backend {
@@ -118,6 +139,7 @@ impl fmt::Debug for Store {
                 .debug_struct("LaravelCloud")
                 .field("config", &cloud.config)
                 .finish_non_exhaustive(),
+            Self::Custom(custom) => f.debug_tuple("Custom").field(&custom.0).finish(),
         }
     }
 }
@@ -472,7 +494,7 @@ impl Disk {
             }),
             #[cfg(feature = "s3")]
             Store::S3(_) => None,
-            Store::LaravelCloud(_) => None,
+            Store::LaravelCloud(_) | Store::Custom(_) => None,
         })
     }
 
@@ -510,7 +532,7 @@ impl Disk {
         crate::error::returned_here(async move {
             match self.write_store() {
                 Store::S3(s3) => Ok(s3.bucket().await),
-                Store::Local(_) | Store::LaravelCloud(_) => {
+                Store::Local(_) | Store::LaravelCloud(_) | Store::Custom(_) => {
                     Err(error::unsupported("only an S3 disk that isn't faked has an S3 bucket"))
                 }
             }
@@ -1029,6 +1051,7 @@ macro_rules! on_driver {
             #[cfg(feature = "s3")]
             Store::S3($driver) => $call,
             Store::LaravelCloud($driver) => $call,
+            Store::Custom($driver) => $call,
         }
     };
 }
@@ -1090,6 +1113,7 @@ impl Store {
             #[cfg(feature = "s3")]
             Self::S3(s3) => format!("s3://{}/{}", s3.config.bucket, s3.key(path)),
             Self::LaravelCloud(cloud) => format!("laravel-cloud://{}/{path}", cloud.config.bucket),
+            Self::Custom(custom) => format!("{:?}: {path}", custom.0),
         };
 
         error.context(format!("can't {operation} `{location}`"))
@@ -1103,6 +1127,9 @@ impl Store {
             (Self::S3(source), Self::S3(target)) => target.copy_from(source, path, destination).await,
             (Self::LaravelCloud(source), Self::LaravelCloud(target)) => {
                 target.copy_from(source, path, destination).await
+            }
+            (Self::Custom(source), Self::Custom(target)) if Arc::ptr_eq(&source.0, &target.0) => {
+                target.0.copy(path, destination).await
             }
             _ => Ok(false),
         }
@@ -1128,6 +1155,7 @@ impl Store {
             #[cfg(feature = "s3")]
             Self::S3(s3) => s3.public_url().map(Some),
             Self::LaravelCloud(cloud) => Ok(cloud.public_url()),
+            Self::Custom(custom) => Ok(custom.0.public_url()),
         }
     }
 
@@ -1141,6 +1169,7 @@ impl Store {
             (Self::LaravelCloud(a), Self::LaravelCloud(b)) => {
                 Ok(a.config.bucket == b.config.bucket && a.config.endpoint == b.config.endpoint)
             }
+            (Self::Custom(a), Self::Custom(b)) => Ok(Arc::ptr_eq(&a.0, &b.0)),
             _ => Ok(false),
         }
     }

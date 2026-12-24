@@ -1,7 +1,7 @@
 //! The `filesystems` configuration section, which holds the named local, S3, Laravel Cloud, and
 //! read-through disks.
 
-use super::Env;
+use super::{DriverSettings, Env};
 use crate::time::ExactDuration;
 use jiff::ZonedDateTimeArithmetic;
 use serde::Deserialize;
@@ -111,6 +111,27 @@ pub enum DiskConfig {
     /// Stores files on a primary disk, and reads from a fallback disk for files that the primary
     /// doesn't have.
     ReadThrough(ReadThroughDisk),
+    /// Stores files with a driver that the application or a package provides. Build one with
+    /// `laravel::storage::custom`.
+    Custom(CustomDisk),
+}
+
+/// A disk whose files a `laravel::storage::DiskDriver` stores, such as a package's
+/// Google Cloud Storage, Azure Blob or SFTP driver.
+///
+/// `laravel::storage::custom` returns one.
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct CustomDisk {
+    /// The disk's driver, which the storage module reads back.
+    #[doc(hidden)]
+    pub driver: DriverSettings,
+}
+
+impl From<CustomDisk> for DiskConfig {
+    fn from(disk: CustomDisk) -> Self {
+        Self::Custom(disk)
+    }
 }
 
 /// A disk that stores files in a directory on the server.
