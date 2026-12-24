@@ -37,7 +37,7 @@ pub mod social;
 mod unknown_value;
 pub mod workflow;
 
-pub use self::driver_settings::{DriverSettings, driver_settings};
+pub use self::driver_settings::{DriverSettings, custom_disk, custom_disk_driver, driver_settings};
 use self::env::Problems;
 pub use self::env::{Env, EnvInternals, InvalidEnv};
 use self::section::Sections;

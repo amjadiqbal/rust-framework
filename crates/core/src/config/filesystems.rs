@@ -123,9 +123,7 @@ pub enum DiskConfig {
 #[derive(Debug, Clone)]
 #[must_use]
 pub struct CustomDisk {
-    /// The disk's driver, which the storage module reads back.
-    #[doc(hidden)]
-    pub driver: DriverSettings,
+    pub(crate) driver: DriverSettings,
 }
 
 impl From<CustomDisk> for DiskConfig {

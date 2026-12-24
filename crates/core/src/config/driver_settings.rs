@@ -34,6 +34,18 @@ pub fn driver_settings<T: fmt::Debug + Send + Sync + 'static>(settings: T) -> Dr
     DriverSettings::new(settings)
 }
 
+/// A custom disk holding a storage driver, for the storage module, which builds beside this
+/// crate. `laravel` doesn't export it.
+pub fn custom_disk(driver: DriverSettings) -> super::filesystems::CustomDisk {
+    super::filesystems::CustomDisk { driver }
+}
+
+/// A custom disk's driver, for the storage module. `laravel` doesn't export it.
+#[must_use]
+pub fn custom_disk_driver(disk: &super::filesystems::CustomDisk) -> &DriverSettings {
+    &disk.driver
+}
+
 impl DriverSettings {
     pub(crate) fn new<T: fmt::Debug + Send + Sync + 'static>(settings: T) -> Self {
         Self {

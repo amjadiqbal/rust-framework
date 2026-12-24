@@ -181,15 +181,16 @@ impl Custom {
 /// ```
 pub fn custom(driver: impl DiskDriver) -> crate::config::filesystems::CustomDisk {
     let driver: Arc<dyn DiskDriver> = Arc::new(driver);
-    crate::config::filesystems::CustomDisk {
-        driver: crate::config::driver_settings(driver),
-    }
+    crate::config::custom_disk(crate::config::driver_settings(driver))
 }
 
 /// Reads a custom disk's driver back from its configuration.
 pub(super) fn open(disk: &crate::config::filesystems::CustomDisk) -> Result<Custom> {
-    let driver = crate::config::DriverSettings::downcast::<Arc<dyn DiskDriver>>(Some(&disk.driver), "custom disk")
-        .map_err(|_| error::config("a custom disk's driver must come from `storage::custom`"))?;
+    let driver = crate::config::DriverSettings::downcast::<Arc<dyn DiskDriver>>(
+        Some(crate::config::custom_disk_driver(disk)),
+        "custom disk",
+    )
+    .map_err(|_| error::config("a custom disk's driver must come from `storage::custom`"))?;
     Ok(Custom(Arc::clone(driver)))
 }
 
